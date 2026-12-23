@@ -1,6 +1,8 @@
 import streamlit as st
 import ollama
+import httpx
 import json
+import os
 import requests
 import pandas as pd
 
@@ -8,6 +10,9 @@ import pandas as pd
 st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", layout="centered")
 st.title("Clinical Triage Assistant")
 st.caption("Test AI Agent Application by Jhinuk Barman")
+
+# Must match the model start.sh downloads
+MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:1b")
 
 # --- Load real symptoms from OpenFDA ---
 @st.cache_data
@@ -23,40 +28,43 @@ def load_symptoms():
 symptoms_list = load_symptoms()
 
 # --- Tools ---
+def ask_model(prompt):
+    """Send a prompt to Ollama. Shows a message and returns an empty string if the model isn't available."""
+    try:
+        response = ollama.chat(model=MODEL, messages=[{"role": "user", "content": prompt}])
+    except ollama.ResponseError as e:
+        if e.status_code == 404:
+            st.warning("The AI model is still downloading. Please try again in a few minutes.")
+        else:
+            st.error(f"The AI model couldn't answer: {e.error}")
+        return ""
+    except (ConnectionError, httpx.HTTPError):
+        st.error("The AI model isn't running yet. Please try again in a minute.")
+        return ""
+    return response["message"]["content"]
+
 def guess_disease(symptoms):
-    response = ollama.chat(model="llama3.2", messages=[{
-        "role": "user",
-        "content": f"""You are a medical AI assistant.
+    return ask_model(f"""You are a medical AI assistant.
 Given these symptoms: {symptoms}
 List the top 3 most likely conditions, each with:
 - condition: name
 - likelihood: high/medium/low
 - matching_symptoms: list
 - next_step: recommended action
-Reply ONLY with a valid JSON array, no extra text."""
-    }])
-    return response["message"]["content"]
+Reply ONLY with a valid JSON array, no extra text.""")
 
 def triage_patient(description):
-    response = ollama.chat(model="llama3.2", messages=[{
-        "role": "user",
-        "content": f"""Triage this patient: {description}
+    return ask_model(f"""Triage this patient: {description}
 Return ONLY valid JSON with keys:
 - urgency: immediate/urgent/semi-urgent/non-urgent
 - reasoning: string
 - care_setting: ER/GP/Telehealth/Home care
-- red_flags: list of warning signs present"""
-    }])
-    return response["message"]["content"]
+- red_flags: list of warning signs present""")
 
 def assess_vitals(vitals):
-    response = ollama.chat(model="llama3.2", messages=[{
-        "role": "user",
-        "content": f"""Assess these vitals: {vitals}
+    return ask_model(f"""Assess these vitals: {vitals}
 Return ONLY valid JSON array, each item with keys:
-- vital, value, status (normal/warning/critical), note"""
-    }])
-    return response["message"]["content"]
+- vital, value, status (normal/warning/critical), note""")
 
 # --- UI ---
 tab1, tab2, tab3 = st.tabs(["Symptom Checker", "Vitals Assessor", "Full Triage"])
@@ -69,8 +77,11 @@ with tab1:
     age = st.slider("Patient age", 1, 100, 35)
     sex = st.radio("Sex", ["Male", "Female", "Other"], horizontal=True)
 
-    if st.button("Analyse symptoms", key="sym"):
-        all_symptoms = ", ".join(selected) + (f", {extra}" if extra else "")
+    all_symptoms = ", ".join(selected + ([extra.strip()] if extra.strip() else []))
+    clicked = st.button("Analyse symptoms", key="sym")
+    if clicked and not all_symptoms:
+        st.warning("Select or type at least one symptom first.")
+    elif clicked:
         query = f"Age {age}, {sex}. Symptoms: {all_symptoms}"
 
         with st.spinner("Analysing..."):
@@ -99,7 +110,8 @@ with tab2:
         rr = st.number_input("Respiratory rate", 5, 60, 16)
 
     if st.button("Assess vitals", key="vit"):
-        vitals_str = f"BP {bp}, HR {hr}bpm, Temp {temp}°C, SpO2 {spo2}%, RR {rr}"
+        bp_str = f"BP {bp.strip()}, " if bp.strip() else ""
+        vitals_str = f"{bp_str}HR {hr}bpm, Temp {temp}°C, SpO2 {spo2}%, RR {rr}"
         with st.spinner("Assessing..."):
             raw = assess_vitals(vitals_str)
             try:
@@ -118,7 +130,10 @@ with tab3:
     case = st.text_area("Describe the patient case in full", height=150,
                          placeholder="e.g. 52-year-old woman, sudden severe headache, stiff neck, sensitive to light...")
 
-    if st.button("Run triage", key="tri"):
+    clicked = st.button("Run triage", key="tri")
+    if clicked and not case.strip():
+        st.warning("Describe the patient case first.")
+    elif clicked:
         with st.spinner("Triaging..."):
             raw = triage_patient(case)
             try:
