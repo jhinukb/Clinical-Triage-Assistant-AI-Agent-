@@ -90,6 +90,15 @@ docker build -t triage-assistant .
 docker run -p 8501:8501 triage-assistant
 ```
 
+The page opens right away; the model (about 1.3 GB) downloads in the background on first start.
+
+### Settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | `8501` | Port the app listens on (Railway sets this for you) |
+| `OLLAMA_MODEL` | `llama3.2:1b` | Ollama model to download and use |
+
 ---
 
 ## 📁 Project structure
