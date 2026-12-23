@@ -1,12 +1,12 @@
 # 🏥 Clinical Triage Assistant — AI Agent
 
-A multi-tool AI agent that classifies patient urgency, suggests differential diagnoses, and assesses abnormal vitals from symptom input. Built with Ollama (Llama 3.2), Streamlit, and real-world data from the OpenFDA API. Deployed via Docker on Railway.
+A multi-tool AI agent that classifies patient urgency, suggests differential diagnoses, and assesses abnormal vitals from symptom input. Built with Streamlit, an open-weight AI model, and real-world data from the OpenFDA API.
 
 ---
 
 ## 🔴 Live Demo
 
-👉 **[Try it here](https://clinical-triage-assistant-ai-agent-production.up.railway.app/)**
+Moving to Streamlit Community Cloud. The new link will go here.
 
 ---
 
@@ -45,38 +45,58 @@ Real symptom data is pulled from the **OpenFDA API** to populate the symptom sel
 
 ## 🛠️ Tech Stack
 
-- **LLM** — Llama 3.2:1b via [Ollama](https://ollama.com) (fully local, no data sent externally)
+- **LLM** — [gpt-oss-120b](https://console.groq.com/docs/models) via Groq by default (what users type is sent to Groq), or Llama 3.2:1b via [Ollama](https://ollama.com) to keep everything local
 - **UI** — [Streamlit](https://streamlit.io)
 - **Data** — [OpenFDA API](https://open.fda.gov) (real reported adverse event symptoms)
-- **Deployment** — Docker + Railway
+- **Deployment** — Streamlit Community Cloud, or Docker
 - **Language** — Python 3.11
+
+---
+
+## ☁️ Deploy on Streamlit Community Cloud
+
+1. Create an API key at [console.groq.com/keys](https://console.groq.com/keys).
+2. At [share.streamlit.io](https://share.streamlit.io), click **Create app** and choose this repository, branch `main`, file `app.py`.
+3. Under **Advanced settings**, paste this into **Secrets** with your own key:
+
+```toml
+AI_API_KEY = "your-key"
+```
+
+4. Click **Save**, then deploy.
+
+Never put the key in the code or commit it to GitHub.
 
 ---
 
 ## 🚀 Run locally
 
-### Prerequisites
-- [Ollama](https://ollama.com/download) installed and running
-- Python 3.9+
-
-### Steps
-
 ```bash
-# 1. Clone the repo
 git clone https://github.com/jhinukb/Clinical-Triage-Assistant-AI-Agent-.git
 cd Clinical-Triage-Assistant-AI-Agent-
-
-# 2. Pull the model
-ollama pull llama3.2:1b
-
-# 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Run the app
-streamlit run app.py
+AI_API_KEY="your-key" streamlit run app.py
 ```
 
 App opens at `http://localhost:8501`
+
+To use a local model instead, install [Ollama](https://ollama.com/download) and run:
+
+```bash
+ollama pull llama3.2:1b
+AI_BASE_URL=http://localhost:11434/v1 AI_MODEL=llama3.2:1b AI_API_KEY=ollama streamlit run app.py
+```
+
+### Settings
+
+Set these as environment variables or Streamlit secrets.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `AI_API_KEY` | none | Key for the AI service |
+| `AI_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible AI service |
+| `AI_MODEL` | `openai/gpt-oss-120b` | Model to use |
 
 ---
 
@@ -90,9 +110,9 @@ docker build -t triage-assistant .
 docker run -p 8501:8501 triage-assistant
 ```
 
-The page opens right away; the model (about 1.3 GB) downloads in the background on first start.
+The container runs its own Llama model, so it needs no API key. The page opens right away; the model (about 1.3 GB) downloads in the background on first start.
 
-### Settings
+### Docker settings
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -106,7 +126,7 @@ The page opens right away; the model (about 1.3 GB) downloads in the background 
 ```
 ├── app.py                  # Streamlit UI + agent tools
 ├── AI_Agent_Project.ipynb  # Development notebook with agent walkthrough
-├── Dockerfile              # Docker config (installs Ollama + Streamlit)
+├── Dockerfile              # Optional Docker config (installs Ollama + Streamlit)
 ├── start.sh                # Startup script (runs Ollama + pulls model + starts app)
 └── requirements.txt        # Python dependencies
 ```

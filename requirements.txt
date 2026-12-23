@@ -1,5 +1,3 @@
 streamlit
-ollama
+openai
 requests
-pandas
-httpx
