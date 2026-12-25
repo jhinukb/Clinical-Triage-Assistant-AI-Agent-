@@ -2,6 +2,11 @@
 
 export OLLAMA_MODEL="${OLLAMA_MODEL:-llama3.2:1b}"
 
+# Point the app at the model running in this container
+export AI_BASE_URL="http://localhost:11434/v1"
+export AI_MODEL="$OLLAMA_MODEL"
+export AI_API_KEY="ollama"
+
 # Start Ollama in background
 ollama serve &
 

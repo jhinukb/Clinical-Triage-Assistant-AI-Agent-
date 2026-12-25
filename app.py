@@ -1,18 +1,28 @@
 import streamlit as st
-import ollama
-import httpx
 import json
 import os
 import requests
-import pandas as pd
+import openai
 
 # --- Page config ---
 st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", layout="centered")
 st.title("Clinical Triage Assistant")
 st.caption("Test AI Agent Application by Jhinuk Barman")
 
-# Must match the model start.sh downloads
-MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:1b")
+# --- AI model settings ---
+def get_setting(name, default=""):
+    """Read a setting from the environment, or else from Streamlit secrets."""
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        return st.secrets.get(name, default)
+    except FileNotFoundError:  # no secrets file, e.g. on a local run
+        return default
+
+# Works with any service that has an OpenAI-compatible API
+API_KEY = get_setting("AI_API_KEY")
+BASE_URL = get_setting("AI_BASE_URL", "https://api.groq.com/openai/v1")
+MODEL = get_setting("AI_MODEL", "openai/gpt-oss-120b")
 
 # --- Load real symptoms from OpenFDA ---
 @st.cache_data
@@ -29,19 +39,25 @@ symptoms_list = load_symptoms()
 
 # --- Tools ---
 def ask_model(prompt):
-    """Send a prompt to Ollama. Shows a message and returns an empty string if the model isn't available."""
+    """Send a prompt to the AI model. Shows a message and returns an empty string if it can't answer."""
+    if not API_KEY:
+        st.error("No AI key is set. Add AI_API_KEY to the app's secrets.")
+        return ""
     try:
-        response = ollama.chat(model=MODEL, messages=[{"role": "user", "content": prompt}])
-    except ollama.ResponseError as e:
-        if e.status_code == 404:
-            st.warning("The AI model is still downloading. Please try again in a few minutes.")
-        else:
-            st.error(f"The AI model couldn't answer: {e.error}")
-        return ""
-    except (ConnectionError, httpx.HTTPError):
-        st.error("The AI model isn't running yet. Please try again in a minute.")
-        return ""
-    return response["message"]["content"]
+        client = openai.OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=120)
+        response = client.chat.completions.create(model=MODEL, messages=[{"role": "user", "content": prompt}])
+        return response.choices[0].message.content or ""
+    except openai.AuthenticationError:
+        st.error("The AI service rejected the key. Check AI_API_KEY in the app's secrets.")
+    except openai.RateLimitError:
+        st.warning("The AI service's usage limit has been reached. Please try again later.")
+    except openai.NotFoundError:
+        st.error(f"The AI model {MODEL} isn't available. If it's still downloading, try again in a few minutes.")
+    except openai.APIConnectionError:
+        st.error("Couldn't reach the AI service. Please try again in a minute.")
+    except openai.APIError:
+        st.error("The AI service couldn't answer. Please try again in a minute.")
+    return ""
 
 def guess_disease(symptoms):
     return ask_model(f"""You are a medical AI assistant.
@@ -151,4 +167,5 @@ with tab3:
                 st.write(raw)
 
 st.divider()
+st.caption("🔒 What you enter is sent to an AI model to get an answer. Don't enter real patient details.")
 st.caption("⚠️ This tool is for educational purposes only and is not a substitute for professional medical advice.")
