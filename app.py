@@ -8,6 +8,7 @@ import openai
 st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", layout="centered")
 st.title("Clinical Triage Assistant")
 st.caption("Test AI Agent Application by Jhinuk Barman")
+st.caption("🔒 What you enter is sent to an AI model to get an answer. Don't enter real patient details.")
 
 # --- AI model settings ---
 def get_setting(name, default=""):
@@ -167,5 +168,4 @@ with tab3:
                 st.write(raw)
 
 st.divider()
-st.caption("🔒 What you enter is sent to an AI model to get an answer. Don't enter real patient details.")
 st.caption("⚠️ This tool is for educational purposes only and is not a substitute for professional medical advice.")
