@@ -1,14 +1,37 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap');
-.app-title { display: flex; align-items: center; gap: 24px; margin-top: -32px; padding: 32px 24px 32px 36px; border-radius: 24px; background: #dcebfa; color: #12325c; }
+.app-title { display: flex; align-items: center; gap: 24px; margin-top: -32px; padding: 18px 24px 18px 32px; border-radius: 20px; background: #fbe3e4; color: #7a1826; }
 .app-title div { flex: 1; min-width: 0; }
-.app-title h1 { margin: 0; padding: 0; color: inherit; font: 800 46px/48px Nunito, sans-serif; letter-spacing: -0.01em; }
-.app-title p { margin: 12px 0 0; font-size: 16px; line-height: 24px; }
-.app-title img { flex: none; width: 200px; height: 200px; }
+.app-title h1 { margin: 0; padding: 0; color: inherit; font: 800 40px/42px Nunito, sans-serif; letter-spacing: -0.01em; }
+.app-title p { margin: 8px 0 0; font-size: 16px; line-height: 24px; }
+.app-title img { flex: none; width: 136px; height: 136px; }
+/* Headings, tabs, buttons and small text */
+.stApp h3, .stApp h4 { font-family: Nunito, sans-serif; font-weight: 800; }
+.stApp [data-testid="stCaptionContainer"] { opacity: 1; color: inherit; }
+.stApp [data-testid="stCaptionContainer"] p { opacity: 0.8; }
+.stApp [data-testid="stTab"] { height: 52px; }
+.stApp [data-testid="stTab"] p { font-size: 16px; font-weight: 600; }
+.stApp button[kind="primary"] { min-height: 44px; padding: 0 20px; }
+.stApp button[kind="primary"] p { font-size: 16px; font-weight: 600; }
+/* Color legend */
+.legend { padding: 10px 14px; border-radius: 8px; background: rgba(128, 124, 110, 0.12); font-size: 14px; line-height: 21px; }
+.legend p { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; }
+.legend p + p { margin-top: 4px; opacity: 0.8; }
+/* Urgency banner */
+.banner { padding: 20px 24px 22px; border-radius: 16px; }
+.banner p { margin: 0; font-size: 16px; line-height: 22px; }
+.banner .level { margin: 2px 0 8px; font: 800 44px/48px Nunito, sans-serif; }
+.banner .care { font-size: 20px; line-height: 26px; }
+.banner.red { background: #c53948; color: #fff; }
+.banner.orange { background: #f2994a; color: #2f1a05; }
+.banner.yellow { background: #f7d154; color: #2f2705; }
+.banner.green { background: #2e7d4f; color: #fff; }
+.banner.gray { background: #5f5d5b; color: #fff; }
 @media (max-width: 640px) {
-  .app-title { gap: 8px; padding: 24px 12px 24px 20px; }
-  .app-title h1 { font-size: 34px; line-height: 36px; }
-  .app-title img { width: 112px; height: 112px; }
+  .app-title { gap: 6px; padding: 16px 10px 16px 18px; }
+  .app-title h1 { font-size: 28px; line-height: 30px; }
+  .app-title img { width: 84px; height: 84px; }
+  .banner .level { font-size: 36px; line-height: 40px; }
 }
 </style>
 <header class="app-title">

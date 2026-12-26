@@ -1,10 +1,12 @@
 import streamlit as st
 import base64
-import json
+import html
 import os
 import requests
 import openai
 from pathlib import Path
+
+import agent
 
 # --- Page config ---
 st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", layout="centered")
@@ -43,7 +45,7 @@ def load_symptoms():
 
 symptoms_list = load_symptoms()
 
-# --- Tools ---
+# --- AI model ---
 def ask_model(prompt):
     """Send a prompt to the AI model. Shows a message and returns an empty string if it can't answer."""
     if not API_KEY:
@@ -51,7 +53,8 @@ def ask_model(prompt):
         return ""
     try:
         client = openai.OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=120)
-        response = client.chat.completions.create(model=MODEL, messages=[{"role": "user", "content": prompt}])
+        response = client.chat.completions.create(model=MODEL, temperature=0,
+                                                  messages=[{"role": "user", "content": prompt}])
         return response.choices[0].message.content or ""
     except openai.AuthenticationError:
         st.error("The AI service rejected the key. Check AI_API_KEY in the app's secrets.")
@@ -65,112 +68,204 @@ def ask_model(prompt):
         st.error("The AI service couldn't answer. Please try again in a minute.")
     return ""
 
-def guess_disease(symptoms):
-    return ask_model(f"""You are a medical AI assistant.
-Given these symptoms: {symptoms}
-List the top 3 most likely conditions, each with:
-- condition: name
-- likelihood: high/medium/low
-- matching_symptoms: list
-- next_step: recommended action
-Reply ONLY with a valid JSON array, no extra text.""")
+# --- Showing results ---
+LIKELIHOOD_DOTS = {"high": "🔴", "medium": "🟡", "low": "🟢"}
+VITAL_DOTS = {"critical": "🔴", "warning": "🟡", "normal": "🟢"}
+SEVERITY_DOTS = {"severe": "🔴", "moderate": "🟡", "mild": "🟢"}
+URGENCY_COLORS = {"immediate": "red", "urgent": "orange", "semi-urgent": "yellow", "non-urgent": "green"}
 
-def triage_patient(description):
-    return ask_model(f"""Triage this patient: {description}
-Return ONLY valid JSON with keys:
-- urgency: immediate/urgent/semi-urgent/non-urgent
-- reasoning: string
-- care_setting: ER/GP/Telehealth/Home care
-- red_flags: list of warning signs present""")
+def dot(dots, value):
+    return dots.get(str(value).strip().lower(), "⚪")
 
-def assess_vitals(vitals):
-    return ask_model(f"""Assess these vitals: {vitals}
-Return ONLY valid JSON array, each item with keys:
-- vital, value, status (normal/warning/critical), note""")
+def as_text(value):
+    """Lists from the model as "a, b"; anything else as plain text."""
+    return ", ".join(map(str, value)) if isinstance(value, list) else str(value or "")
+
+def legend(title, items, note=""):
+    spans = "".join(f"<span>{item}</span>" for item in items)
+    st.html(f'<div class="legend"><p><b>{title}</b>{spans}</p>' + (f"<p>{note}</p>" if note else "") + "</div>")
+
+def show_emergency(text):
+    """Fixed safety check. Shows a warning and returns True if the text names an emergency sign."""
+    signs = agent.find_emergency_signs(text)
+    if not signs:
+        return False
+    message = (f"**This could be an emergency: {', '.join(signs)}.** "
+               "Call 911 or your local emergency number, or go to the nearest emergency room now. Don't wait for the answer below.")
+    if agent.SELF_HARM in signs:
+        message += " If you're thinking about suicide, you can call or text 988 in the US at any time, day or night."
+    st.error(message, icon="🚨")
+    return True
+
+def show_symptoms(result, warned=False):
+    if isinstance(result, str):
+        st.write(result)
+        return
+    if result["emergency"] and not warned:
+        reason = as_text(result.get("emergency_reason"))
+        st.error(f"**This may need emergency care.** {reason} If in doubt, call 911 or your local emergency number.", icon="🚨")
+    legend("How likely it is:", ["🔴 High", "🟡 Medium", "🟢 Low"], "Colors show how likely a condition is, not how serious it is.")
+    for r in result["conditions"]:
+        likelihood = as_text(r.get("likelihood"))
+        with st.expander(f"{dot(LIKELIHOOD_DOTS, likelihood)} {r.get('condition', 'Unknown')} — {likelihood} likelihood"):
+            st.write("**Matching symptoms:**", as_text(r.get("matching_symptoms")))
+            st.write("**Recommended next step:**", as_text(r.get("next_step")))
+
+def show_vitals(results):
+    if any(r["status"] == "critical" for r in results):
+        st.error("**At least one reading is critical.** Check it again. If it's still critical, or the person feels unwell, get medical help now.", icon="🚨")
+    legend("What the colors mean:", ["🔴 Critical", "🟡 Warning", "🟢 Normal"],
+           "Ratings use fixed ranges for adults who aren't pregnant, not the AI's opinion.")
+    for r in results:
+        st.write(f"{dot(VITAL_DOTS, r['status'])} **{r['vital']}** — {r['value']} — {r['note']}")
+
+def show_interactions(result):
+    if isinstance(result, str):
+        st.write(result)
+        return
+    legend("How serious it is:", ["🔴 Severe", "🟡 Moderate", "🟢 Mild", "⚪ None found or unknown"],
+           "The AI can miss interactions. Always check with a pharmacist, and don't stop a medicine on your own.")
+    for r in result:
+        drugs = r.get("drugs")
+        pair = " + ".join(map(str, drugs)) if isinstance(drugs, list) else as_text(drugs)
+        with st.container(border=True):
+            st.write(f"{dot(SEVERITY_DOTS, r.get('severity'))} **{pair}** — {as_text(r.get('severity'))}")
+            st.write("**What can happen:**", as_text(r.get("effect")))
+            st.write("**What to do:**", as_text(r.get("advice")))
+
+def show_triage(result):
+    if isinstance(result, str):
+        st.write(result)
+        return
+    urgency = as_text(result["urgency"]).strip()
+    legend("Urgency levels:", ["🔴 Immediate", "🟠 Urgent", "🟡 Semi-urgent", "🟢 Non-urgent"])
+    st.html(f'''<div class="banner {URGENCY_COLORS.get(urgency.lower(), "gray")}"><p>Urgency</p>
+<p class="level">{html.escape(urgency.upper())}</p>
+<p class="care">Recommended care: <b>{html.escape(as_text(result.get("care_setting")))}</b></p></div>''')
+    st.write("**Reasoning:**", as_text(result.get("reasoning")))
+    if result.get("red_flags"):
+        st.warning("**Red flags detected:** " + as_text(result["red_flags"]))
 
 # --- UI ---
-tab1, tab2, tab3 = st.tabs(["Symptom Checker", "Vitals Assessor", "Full Triage"])
+agent_tab, symptoms_tab, vitals_tab, drugs_tab, triage_tab = st.tabs([
+    ":material/forum: Ask the Agent", ":material/search: Symptoms", ":material/vital_signs: Vitals",
+    ":material/pill: Medicines", ":material/assignment: Full Triage"])
 
-# Tab 1: Symptom Checker
-with tab1:
+# Tab 1: Ask the Agent
+with agent_tab:
+    st.subheader("Ask the agent")
+    st.write("Describe the problem in your own words. The agent picks the right tools and sums up what they find.")
+    question = st.text_area("What's going on?", height=150,
+                            placeholder="e.g. I take warfarin and started ibuprofen. My heart rate is 112 and I feel dizzy...")
+
+    clicked = st.button("Ask the agent", key="ask", type="primary")
+    if clicked and not question.strip():
+        st.warning("Describe the problem first.")
+    elif clicked:
+        warned = show_emergency(question)
+        with st.spinner("Choosing tools..."):
+            tools = agent.choose_tools(question, ask_model)
+        if tools == []:
+            st.info("I can only help with symptoms, vitals, medicines and triage. Try describing a health problem.")
+        elif tools:
+            results = []
+            for tool, tool_input in tools:
+                with st.spinner(f"Running {agent.TOOL_NAMES[tool]}..."):
+                    result = agent.run_tool(tool, tool_input, ask_model)
+                if not result:  # the AI couldn't answer, and ask_model has said why
+                    break
+                results.append((tool, result))
+            if results:
+                st.caption("Tools used: " + ", ".join(agent.TOOL_NAMES[tool] for tool, _ in results))
+            if len(results) == len(tools):
+                with st.spinner("Summing up..."):
+                    st.write(agent.summarise(question, results, ask_model))
+            show = {"check_symptoms": lambda r: show_symptoms(r, warned), "assess_vitals": show_vitals,
+                    "check_drug_interactions": show_interactions, "triage_patient": show_triage}
+            # Urgency first
+            for tool, result in sorted(results, key=lambda r: r[0] != "triage_patient"):
+                st.markdown(f"#### {agent.TOOL_NAMES[tool]}")
+                show[tool](result)
+
+# Tab 2: Symptom Checker
+with symptoms_tab:
     st.subheader("Symptom checker")
+    st.write("Pick symptoms to see the three most likely conditions and what to do next.")
     selected = st.multiselect("Select symptoms", symptoms_list)
     extra = st.text_input("Any other symptoms not listed?")
-    age = st.slider("Patient age", 1, 100, 35)
-    sex = st.radio("Sex", ["Male", "Female", "Other"], horizontal=True)
+    col1, col2 = st.columns(2, gap="large")
+    with col1:
+        age = st.slider("Patient age", 1, 100, 35)
+    with col2:
+        sex = st.radio("Sex", ["Male", "Female", "Other"], horizontal=True)
 
     all_symptoms = ", ".join(selected + ([extra.strip()] if extra.strip() else []))
-    clicked = st.button("Analyse symptoms", key="sym")
+    clicked = st.button("Analyse symptoms", key="sym", type="primary")
     if clicked and not all_symptoms:
         st.warning("Select or type at least one symptom first.")
     elif clicked:
-        query = f"Age {age}, {sex}. Symptoms: {all_symptoms}"
-
+        warned = show_emergency(all_symptoms)
         with st.spinner("Analysing..."):
-            raw = guess_disease(query)
-            try:
-                clean = raw.replace("```json", "").replace("```", "").strip()
-                results = json.loads(clean)
-                for r in results:
-                    color = {"high": "🔴", "medium": "🟡", "low": "🟢"}.get(r.get("likelihood", "").lower(), "⚪")
-                    with st.expander(f"{color} {r.get('condition', 'Unknown')} — {r.get('likelihood', '')} likelihood"):
-                        st.write("**Matching symptoms:**", ", ".join(r.get("matching_symptoms", [])))
-                        st.write("**Recommended next step:**", r.get("next_step", ""))
-            except:
-                st.write(raw)
+            symptoms_result = agent.check_symptoms(f"Age {age}, {sex}. Symptoms: {all_symptoms}", ask_model)
+        if symptoms_result:
+            show_symptoms(symptoms_result, warned)
 
-# Tab 2: Vitals Assessor
-with tab2:
+# Tab 3: Vitals Assessor
+with vitals_tab:
     st.subheader("Vitals assessor")
+    st.write("Enter an adult's vital signs to see which ones are normal and which need attention.")
     col1, col2 = st.columns(2)
     with col1:
         bp = st.text_input("Blood pressure (e.g. 120/80)")
         hr = st.number_input("Heart rate (bpm)", 30, 250, 75)
-        temp = st.number_input("Temperature (°C)", 34.0, 42.0, 37.0, step=0.1)
+        temp = st.number_input("Temperature (°C)", 34.0, 42.0, 37.0, step=0.1, format="%.1f")
     with col2:
         spo2 = st.number_input("SpO2 (%)", 50, 100, 98)
         rr = st.number_input("Respiratory rate", 5, 60, 16)
 
-    if st.button("Assess vitals", key="vit"):
-        bp_str = f"BP {bp.strip()}, " if bp.strip() else ""
-        vitals_str = f"{bp_str}HR {hr}bpm, Temp {temp}°C, SpO2 {spo2}%, RR {rr}"
-        with st.spinner("Assessing..."):
-            raw = assess_vitals(vitals_str)
-            try:
-                clean = raw.replace("```json", "").replace("```", "").strip()
-                items = json.loads(clean)
-                for item in items:
-                    status = item.get("status", "normal").lower()
-                    color = {"critical": "🔴", "warning": "🟡", "normal": "🟢"}.get(status, "⚪")
-                    st.write(f"{color} **{item.get('vital')}** — {item.get('value')} — {item.get('note')}")
-            except:
-                st.write(raw)
+    clicked = st.button("Assess vitals", key="vit", type="primary")
+    if clicked and bp.strip() and not agent.parse_bp(bp):
+        st.warning("Enter blood pressure as two numbers, like 120/80, or leave it empty.")
+    elif clicked:
+        ratings = agent.rate_vitals({"bp": bp, "hr": hr, "temp": temp, "spo2": spo2, "rr": rr})
+        show_vitals(ratings)
+        with st.spinner("Explaining..."):
+            explanation = agent.explain_vitals(ratings, ask_model)
+        if explanation:
+            st.write("**What this may mean:**", explanation)
 
-# Tab 3: Full Triage
-with tab3:
+# Tab 4: Drug Interaction Checker
+with drugs_tab:
+    st.subheader("Drug interaction checker")
+    st.write("List two or more medicines to see if they can be dangerous together.")
+    drugs = st.text_input("Medicines, separated by commas", placeholder="e.g. warfarin, ibuprofen")
+
+    names = [name.strip() for name in drugs.split(",") if name.strip()]
+    clicked = st.button("Check interactions", key="drug", type="primary")
+    if clicked and len(names) < 2:
+        st.warning("Enter at least two medicines, separated by commas.")
+    elif clicked:
+        with st.spinner("Checking..."):
+            interactions = agent.check_drug_interactions(", ".join(names), ask_model)
+        if interactions:
+            show_interactions(interactions)
+
+# Tab 5: Full Triage
+with triage_tab:
     st.subheader("Full triage")
+    st.write("Describe a patient case to see how urgent it is and where to get care.")
     case = st.text_area("Describe the patient case in full", height=150,
                          placeholder="e.g. 52-year-old woman, sudden severe headache, stiff neck, sensitive to light...")
 
-    clicked = st.button("Run triage", key="tri")
+    clicked = st.button("Run triage", key="tri", type="primary")
     if clicked and not case.strip():
         st.warning("Describe the patient case first.")
     elif clicked:
+        show_emergency(case)
         with st.spinner("Triaging..."):
-            raw = triage_patient(case)
-            try:
-                clean = raw.replace("```json", "").replace("```", "").strip()
-                result = json.loads(clean)
-                urgency = result.get("urgency", "unknown").upper()
-                colors = {"IMMEDIATE": "🔴", "URGENT": "🟠", "SEMI-URGENT": "🟡", "NON-URGENT": "🟢"}
-                st.metric("Urgency", f"{colors.get(urgency, '⚪')} {urgency}")
-                st.info(f"**Recommended care:** {result.get('care_setting')}")
-                st.write("**Reasoning:**", result.get("reasoning"))
-                flags = result.get("red_flags", [])
-                if flags:
-                    st.warning("**Red flags detected:** " + ", ".join(flags))
-            except:
-                st.write(raw)
+            triage = agent.triage_patient(case, ask_model)
+        if triage:
+            show_triage(triage)
 
 st.divider()
 st.caption("⚠️ This tool is for educational purposes only and is not a substitute for professional medical advice.")
