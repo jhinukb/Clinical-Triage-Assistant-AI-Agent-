@@ -39,7 +39,7 @@ def load_symptoms():
         url = "https://api.fda.gov/drug/event.json?count=patient.reaction.reactionmeddrapt.exact&limit=50"
         r = requests.get(url, timeout=5)
         data = r.json()
-        return [item["term"].title() for item in data["results"]]
+        return [item["term"].title() for item in data["results"] if agent.is_symptom(item["term"])]
     except:
         return ["Fever", "Cough", "Fatigue", "Chest Pain", "Shortness of Breath", "Headache", "Nausea"]
 
