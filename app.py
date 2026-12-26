@@ -7,6 +7,7 @@ import openai
 from pathlib import Path
 
 import agent
+from symptoms import is_symptom
 
 # --- Page config ---
 st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", layout="centered")
@@ -38,7 +39,7 @@ def fetch_symptoms():
     url = "https://api.fda.gov/drug/event.json?count=patient.reaction.reactionmeddrapt.exact&limit=50"
     r = requests.get(url, timeout=5)
     r.raise_for_status()
-    return [item["term"].title() for item in r.json()["results"] if agent.is_symptom(item["term"])]
+    return [item["term"].title() for item in r.json()["results"] if is_symptom(item["term"])]
 
 def load_symptoms():
     try:

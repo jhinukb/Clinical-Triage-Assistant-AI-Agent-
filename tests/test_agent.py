@@ -3,6 +3,7 @@ import json
 import pytest
 
 import agent
+from symptoms import is_symptom
 
 
 def replies(*answers):
@@ -94,4 +95,4 @@ def test_symptom_list_leaves_out_reports_that_are_not_symptoms():
                     "WRONG TECHNIQUE IN PRODUCT USAGE PROCESS", "PRODUCT USE ISSUE"]
     symptoms = ["NAUSEA", "PAIN IN EXTREMITY", "DRUG HYPERSENSITIVITY", "INJECTION SITE PAIN", "OVERDOSE", "FALL",
                 "FEELING ABNORMAL", "BLOOD GLUCOSE INCREASED"]
-    assert [term for term in not_symptoms + symptoms if agent.is_symptom(term)] == symptoms
+    assert [term for term in not_symptoms + symptoms if is_symptom(term)] == symptoms

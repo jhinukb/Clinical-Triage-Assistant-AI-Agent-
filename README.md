@@ -137,6 +137,7 @@ The container runs its own Llama model, so it needs no API key. The page opens r
 ```
 ├── app.py                  # Streamlit UI
 ├── agent.py                # Agent: router, tools and fixed safety rules
+├── symptoms.py             # Filter for the OpenFDA symptom list
 ├── header.html             # Title panel and styles
 ├── clipboard.svg           # Title drawing
 ├── tests/                  # Tests for agent.py (run: pip install pytest && python -m pytest)
