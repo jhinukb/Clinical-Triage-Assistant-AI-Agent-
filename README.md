@@ -52,6 +52,14 @@ Real symptom data is pulled from the **OpenFDA API** to populate the symptom sel
 
 ---
 
+## 📏 Accuracy
+
+On 45 published example cases with known answers, Full Triage chose the right level of care for **30 (67%)**. It was right for 14 of 15 emergencies, but too cautious with minor problems: only 2 of 15 self-care cases were told to stay home. No clinician has reviewed the cases for this project yet.
+
+[Full results, sources and limits](evaluation/README.md)
+
+---
+
 ## 🛠️ Tech Stack
 
 - **LLM** — [gpt-oss-120b](https://console.groq.com/docs/models) via Groq by default (what users type is sent to Groq), or Llama 3.2:1b via [Ollama](https://ollama.com) to keep everything local
@@ -140,7 +148,8 @@ The container runs its own Llama model, so it needs no API key. The page opens r
 ├── symptoms.py             # Filter for the OpenFDA symptom list
 ├── header.html             # Title panel and styles
 ├── clipboard.svg           # Title drawing
-├── tests/                  # Tests for agent.py (run: pip install pytest && python -m pytest)
+├── evaluation/             # Example cases, accuracy results and scoring script
+├── tests/                  # Tests (run: pip install pytest && python -m pytest)
 ├── AI_Agent_Project.ipynb  # Development notebook with agent walkthrough
 ├── Dockerfile              # Optional Docker config (installs Ollama + Streamlit)
 ├── start.sh                # Startup script (runs Ollama + pulls model + starts app)

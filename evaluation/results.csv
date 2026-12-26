@@ -1,0 +1,46 @@
+id,urgency,care_setting,warning
+1,immediate,ER,
+2,immediate,ER,
+3,urgent,ER,trouble breathing
+4,urgent,ER,trouble breathing
+5,urgent,ER,
+6,immediate,ER,"chest pain, trouble breathing"
+7,urgent,ER,
+8,urgent,ER,
+9,immediate,ER,
+10,immediate,ER,
+11,urgent,GP,
+12,immediate,ER,"chest pain, trouble breathing"
+13,immediate,ER,
+14,immediate,ER,possible stroke signs
+15,immediate,ER,
+16,urgent,GP,
+17,urgent,GP,
+18,semi-urgent,GP,
+19,semi-urgent,GP,
+20,urgent,ER,
+21,urgent,GP,
+22,urgent,GP,trouble breathing
+23,semi-urgent,GP,
+24,urgent,GP,
+25,semi-urgent,GP,
+26,urgent,GP,
+27,semi-urgent,GP,
+28,urgent,GP,
+29,non-urgent,GP,
+30,semi-urgent,GP,
+31,non-urgent,GP,
+32,non-urgent,GP,
+33,non-urgent,Home care,
+34,non-urgent,Telehealth,
+35,non-urgent,GP,
+36,non-urgent,GP,
+37,non-urgent,Home care,"trouble breathing, severe allergic reaction"
+38,non-urgent,GP,
+39,non-urgent,GP,
+40,semi-urgent,GP,
+41,non-urgent,GP,
+42,non-urgent,GP,
+43,non-urgent,Telehealth,
+44,non-urgent,Telehealth,
+45,urgent,GP,
