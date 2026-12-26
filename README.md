@@ -6,7 +6,7 @@ A multi-tool AI agent that classifies patient urgency, suggests differential dia
 
 ## 🔴 Live Demo
 
-Moving to Streamlit Community Cloud. The new link will go here.
+👉 **[Try it here](https://clinicaltriageassistant.streamlit.app/)**
 
 ---
 
