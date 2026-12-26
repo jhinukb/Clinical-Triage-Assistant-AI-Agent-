@@ -68,7 +68,7 @@ def test_symptoms_reads_json_inside_other_text():
     assert result["conditions"] == [{"condition": "Flu"}]
 
 
-@pytest.mark.parametrize("tool", [agent.check_symptoms, agent.check_drug_interactions, agent.triage_patient])
+@pytest.mark.parametrize("tool", [agent.check_symptoms, agent.triage_patient])
 def test_unreadable_answers_come_back_as_text(tool):
     assert tool("x", replies("I'm not sure.")) == "I'm not sure."
     assert tool("x", replies("")) == ""

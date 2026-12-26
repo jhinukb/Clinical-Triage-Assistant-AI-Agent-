@@ -7,6 +7,7 @@ import openai
 from pathlib import Path
 
 import agent
+import medicines
 from symptoms import is_symptom
 
 # --- Page config ---
@@ -16,7 +17,7 @@ st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", lay
 here = Path(__file__).parent
 clipboard = base64.b64encode((here / "clipboard.svg").read_bytes()).decode()
 st.html((here / "header.html").read_text(encoding="utf-8").replace("CLIPBOARD_IMAGE", clipboard))
-st.caption("🔒 What you enter is sent to an AI model to get an answer. Don't enter real patient details.")
+st.caption("🔒 What you enter is sent to an AI model to get an answer, and medicine names are looked up in US government databases. Don't enter real patient details.")
 
 # --- AI model settings ---
 def get_setting(name, default=""):
@@ -72,10 +73,32 @@ def ask_model(prompt):
         st.error("The AI service couldn't answer. Please try again in a minute.")
     return ""
 
+# --- Drug interactions ---
+@st.cache_data(ttl="1d", max_entries=300, show_spinner=False)
+def look_up(name):
+    return medicines.look_up(name)
+
+@st.cache_data(ttl="1d", max_entries=300, show_spinner=False)
+def find_labels(ingredient, naming):
+    return medicines.find_labels(ingredient, naming=naming)
+
+def check_interactions(names):
+    """Check the medicines. Shows a message and returns None if that isn't possible."""
+    if names is None:  # the AI couldn't answer, and ask_model has said why
+        return None
+    if len(names) < 2:
+        st.warning("Name at least two medicines to check them together.")
+        return None
+    try:
+        return medicines.check(names[:8], ask_model, look_up, find_labels)
+    except (requests.RequestException, ValueError):
+        st.error("Couldn't reach the medicine database, so nothing was checked. Please try again in a minute.")
+        return None
+
 # --- Showing results ---
 LIKELIHOOD_DOTS = {"high": "🔴", "medium": "🟡", "low": "🟢"}
 VITAL_DOTS = {"critical": "🔴", "warning": "🟡", "normal": "🟢"}
-SEVERITY_DOTS = {"severe": "🔴", "moderate": "🟡", "mild": "🟢"}
+SEVERITY_DOTS = {"severe": "🔴", "moderate": "🟡"}
 URGENCY_COLORS = {"immediate": "red", "urgent": "orange", "semi-urgent": "yellow", "non-urgent": "green"}
 
 def dot(dots, value):
@@ -124,18 +147,31 @@ def show_vitals(results):
         st.write(f"{dot(VITAL_DOTS, r['status'])} **{r['vital']}** — {r['value']} — {r['note']}")
 
 def show_interactions(result):
-    if isinstance(result, str):
-        st.write(result)
-        return
-    legend("How serious it is:", ["🔴 Severe", "🟡 Moderate", "🟢 Mild", "⚪ None found or unknown"],
-           "The AI can miss interactions. Always check with a pharmacist, and don't stop a medicine on your own.")
-    for r in result:
-        drugs = r.get("drugs")
-        pair = " + ".join(map(str, drugs)) if isinstance(drugs, list) else as_text(drugs)
+    if result["pairs"]:
+        legend("What the FDA label says:", ["🔴 Strong warning", "🟡 Warning"],
+               "This app picks the color from the label's wording. A yellow warning can still be serious.")
+    for r in result["pairs"]:
         with st.container(border=True):
-            st.write(f"{dot(SEVERITY_DOTS, r.get('severity'))} **{pair}** — {as_text(r.get('severity'))}")
-            st.write("**What can happen:**", as_text(r.get("effect")))
-            st.write("**What to do:**", as_text(r.get("advice")))
+            level = "Strong warning" if r["severity"] == "severe" else "Warning"
+            st.write(f"{dot(SEVERITY_DOTS, r['severity'])} **{' + '.join(r['drugs'])}** — {level}")
+            if r.get("effect"):
+                st.write("**What can happen:**", r["effect"])
+            if r.get("advice"):
+                st.write("**What to do:**", r["advice"])
+            if r["quotes"]:
+                with st.expander("Read the FDA label text"):
+                    for q in r["quotes"]:
+                        st.text(q["quote"])
+                        st.caption(f"[FDA label for {q['label']}, {q['section']}]({q['url']})")
+    for pair in result["clear"]:
+        st.write(f"⚪ **{' + '.join(pair)}** — No warning found in the FDA labels. This doesn't mean it's safe.")
+    for item in result["not_checked"]:
+        st.warning(f"**{item['name']}** was not checked. {item['reason'].rstrip('?.')}{'?' if item['reason'].endswith('?') else '.'}")
+    read_as = [f"{name} = {', '.join(found)}" for name, found in result["ingredients"].items() if found != [name.lower()]]
+    if read_as:
+        st.caption("Read as: " + "; ".join(read_as))
+    st.caption("Source: US FDA medicine labels. The AI only explains them. Labels don't list every interaction, "
+               "so always check with a pharmacist, and don't stop a medicine on your own.")
 
 def show_triage(result):
     if isinstance(result, str):
@@ -172,16 +208,23 @@ with agent_tab:
         if tools == []:
             st.info("I can only help with symptoms, vitals, medicines and triage. Try describing a health problem.")
         elif tools:
-            results = []
+            results, answered = [], True
             for tool, tool_input in tools:
                 with st.spinner(f"Running {agent.TOOL_NAMES[tool]}..."):
-                    result = agent.run_tool(tool, tool_input, ask_model)
-                if not result:  # the AI couldn't answer, and ask_model has said why
+                    if tool == "check_drug_interactions":
+                        names = medicines.read_names(tool_input, ask_model)
+                        answered = names is not None
+                        result = check_interactions(names)
+                    else:
+                        result = agent.run_tool(tool, tool_input, ask_model)
+                        answered = bool(result)
+                if not answered:  # the AI couldn't answer, and ask_model has said why
                     break
-                results.append((tool, result))
+                if result:  # otherwise a message has said why the medicines weren't checked
+                    results.append((tool, result))
             if results:
                 st.caption("Tools used: " + ", ".join(agent.TOOL_NAMES[tool] for tool, _ in results))
-            if len(results) == len(tools):
+            if results and answered:
                 with st.spinner("Summing up..."):
                     st.write(agent.summarise(question, results, ask_model))
             show = {"check_symptoms": lambda r: show_symptoms(r, warned), "assess_vitals": show_vitals,
@@ -241,16 +284,18 @@ with vitals_tab:
 # Tab 4: Drug Interaction Checker
 with drugs_tab:
     st.subheader("Drug interaction checker")
-    st.write("List two or more medicines to see if they can be dangerous together.")
+    st.write("List two or more medicines to see what their official FDA labels say about taking them together.")
     drugs = st.text_input("Medicines, separated by commas", placeholder="e.g. warfarin, ibuprofen")
 
     names = [name.strip() for name in drugs.split(",") if name.strip()]
     clicked = st.button("Check interactions", key="drug", type="primary")
     if clicked and len(names) < 2:
         st.warning("Enter at least two medicines, separated by commas.")
+    elif clicked and len(names) > 8:
+        st.warning("Enter up to eight medicines at a time.")
     elif clicked:
         with st.spinner("Checking..."):
-            interactions = agent.check_drug_interactions(", ".join(names), ask_model)
+            interactions = check_interactions(names)
         if interactions:
             show_interactions(interactions)
 
