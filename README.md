@@ -19,7 +19,7 @@ Describe a problem on the **Ask the Agent** tab and the agent chooses the tools,
 | Tool | What it does |
 |---|---|
 | 🔍 **Symptom Checker** | Takes symptoms → returns top 3 likely conditions with likelihood and next steps, and warns about possible emergencies |
-| 💊 **Drug Interaction Checker** | Flags dangerous medication combinations by severity |
+| 💊 **Drug Interaction Checker** | Finds what official FDA medicine labels say about taking medicines together, with the label text and a link |
 | 📊 **Vitals Assessor** | Identifies abnormal vitals (BP, HR, SpO2, temp) and rates each one with fixed adult ranges |
 | 🚨 **Triage Classifier** | Classifies urgency (immediate / urgent / semi-urgent / non-urgent) and recommends care setting |
 
@@ -46,9 +46,29 @@ Result displayed with severity indicators
 - **Emergency check:** words such as "chest pain" or "can't breathe" show an emergency warning right away, before the AI answers. The list is based on [MedlinePlus](https://medlineplus.gov/ency/article/001927.htm).
 - **Vitals:** ratings use the [NEWS2](https://www.rcp.ac.uk/resources/national-early-warning-score-news-2/) bands, plus the [American Heart Association](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings) categories for high blood pressure. The AI only explains the result. The ranges are for adults who aren't pregnant.
 
+- **Medicine interactions:** warnings come from the text of US FDA medicine labels, not from the AI, which only explains them. See [below](#-where-the-interaction-warnings-come-from).
+
 These rules are for demonstration and haven't been clinically validated.
 
 Real symptom data is pulled from the **OpenFDA API** to populate the symptom selector with clinically reported terms.
+
+---
+
+## 💊 Where the interaction warnings come from
+
+1. [RxNorm](https://lhncbc.nlm.nih.gov/RxNav/) turns each name, such as "Advil" or "paracetamol", into its active ingredient and drug group.
+2. The app gets each ingredient's label from [openFDA](https://open.fda.gov/apis/drug/label/).
+3. Fixed rules look for the other medicine, or its group (such as "NSAIDs"), in each label's boxed warning, contraindications, interactions and warnings.
+4. The AI puts the matching sentences into plain words. The original text and a link to the full label are shown too.
+
+**Limits**
+
+- Labels don't list every interaction, and they don't rate severity. The app sets red or yellow from the label's wording.
+- A group match can include medicines the label didn't mean, and a group the app doesn't know can be missed.
+- Many supplements and foods have no label of their own. They are only found when the other medicine's label names them.
+- Misspelled names aren't checked. The app suggests a spelling instead.
+
+This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.
 
 ---
 
@@ -56,7 +76,7 @@ Real symptom data is pulled from the **OpenFDA API** to populate the symptom sel
 
 - **LLM** — [gpt-oss-120b](https://console.groq.com/docs/models) via Groq by default (what users type is sent to Groq), or Llama 3.2:1b via [Ollama](https://ollama.com) to keep everything local
 - **UI** — [Streamlit](https://streamlit.io)
-- **Data** — [OpenFDA API](https://open.fda.gov) (real reported adverse event symptoms)
+- **Data** — [OpenFDA API](https://open.fda.gov) (reported symptoms and medicine labels) and [RxNorm](https://lhncbc.nlm.nih.gov/RxNav/) (medicine names and groups)
 - **Deployment** — Streamlit Community Cloud, or Docker
 - **Language** — Python 3.11
 
@@ -137,10 +157,11 @@ The container runs its own Llama model, so it needs no API key. The page opens r
 ```
 ├── app.py                  # Streamlit UI
 ├── agent.py                # Agent: router, tools and fixed safety rules
+├── medicines.py            # Drug interaction checker (FDA labels and RxNorm)
 ├── symptoms.py             # Filter for the OpenFDA symptom list
 ├── header.html             # Title panel and styles
 ├── clipboard.svg           # Title drawing
-├── tests/                  # Tests for agent.py (run: pip install pytest && python -m pytest)
+├── tests/                  # Tests (run: pip install pytest && python -m pytest)
 ├── AI_Agent_Project.ipynb  # Development notebook with agent walkthrough
 ├── Dockerfile              # Optional Docker config (installs Ollama + Streamlit)
 ├── start.sh                # Startup script (runs Ollama + pulls model + starts app)
