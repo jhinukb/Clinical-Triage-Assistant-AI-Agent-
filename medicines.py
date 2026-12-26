@@ -70,7 +70,7 @@ NO_EFFECT = re.compile(r"no (clinically )?(significant|relevant|meaningful|impor
 # "contraindicated in patients who had asthma or hives after aspirin" is about allergy, not a combination
 ALLERGY = re.compile(r"allerg|hypersensitiv|urticaria|asthma|anaphyla", re.I)
 # Points to another medicine's label because the two are prescribed together
-PRESCRIBED_TOGETHER = re.compile(r"indicated in combination|(dual|triple|combination) therapy with clarithromycin|package inserts?|also has drug interactions|prescribing information for", re.I)
+PRESCRIBED_TOGETHER = re.compile(r"indicated (for use )?in combination|(dual|triple|combination) therapy with clarithromycin|package inserts?|also has drug interactions|prescribing information for", re.I)
 TOGETHER = re.compile(r"concomitant|concurrent|co-?administ|combin|together|receiving|taking|with other", re.I)
 
 
