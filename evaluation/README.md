@@ -15,7 +15,7 @@
 
 - **It rarely sends people too low.** One case was: number 11, a 65-year-old with a cough and a 101°F fever, which the study counts as an emergency. The app said to see a GP urgently.
 - **It is too cautious with minor problems.** 13 of the 15 self-care cases, such as a two-day cold, were told to see a GP or use telehealth. One doctor case was sent to the ER.
-- **The fixed emergency warning is only a backstop.** Its word list caught 5 of the 15 emergencies. The AI sent 9 of the other 10 to the ER. The warning also appeared for 2 of the 30 other cases, once wrongly triggered by "not ... having difficulty breathing".
+- **The fixed emergency warning is only a backstop.** Its word list caught 5 of the 15 emergencies. The AI sent 9 of the other 10 to the ER. The warning also appeared for 2 of the 30 other cases. In one of them (number 37) it listed trouble breathing although the case says there is none.
 
 In the study that wrote these versions of the cases, members of the public were right 61% of the time and symptom checker apps 58%. The comparison is rough: those apps were tested in 2015 with shorter versions of the cases.
 
