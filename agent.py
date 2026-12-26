@@ -25,6 +25,15 @@ def dict_items(value):
     """Keep only the dictionaries of a list the model returned."""
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
+# --- Symptom list ---
+# OpenFDA counts everything reported about a drug, including how it was used and the outcome.
+NOT_SYMPTOMS = re.compile(
+    r"\b(death|off label|product|dose|dosage|ineffective|technique|medication error|therapy|treatment|no adverse event|"
+    r"condition aggravated|disease progression|drug (interaction|exposure|abuse|dependence))\b", re.IGNORECASE)
+
+def is_symptom(term):
+    return not NOT_SYMPTOMS.search(term)
+
 # --- Emergency check ---
 # Always runs, before and without the AI, so a warning never depends on the model.
 # Based on MedlinePlus, "Recognizing medical emergencies":

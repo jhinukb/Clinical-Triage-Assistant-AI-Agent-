@@ -86,3 +86,12 @@ def test_router_fallbacks():
     assert agent.choose_tools("dizzy", replies('{"tools": [{"tool": "assess_vitals", "input": {}}]}')) == [("check_symptoms", "dizzy")]
     assert agent.choose_tools("best pizza?", replies('{"tools": []}')) == []
     assert agent.choose_tools("dizzy", replies("")) is None
+
+
+def test_symptom_list_leaves_out_reports_that_are_not_symptoms():
+    not_symptoms = ["DRUG INEFFECTIVE", "OFF LABEL USE", "DEATH", "CONDITION AGGRAVATED", "PRODUCT DOSE OMISSION ISSUE",
+                    "PRODUCT USE IN UNAPPROVED INDICATION", "INCORRECT DOSE ADMINISTERED",
+                    "WRONG TECHNIQUE IN PRODUCT USAGE PROCESS", "PRODUCT USE ISSUE"]
+    symptoms = ["NAUSEA", "PAIN IN EXTREMITY", "DRUG HYPERSENSITIVITY", "INJECTION SITE PAIN", "OVERDOSE", "FALL",
+                "FEELING ABNORMAL", "BLOOD GLUCOSE INCREASED"]
+    assert [term for term in not_symptoms + symptoms if agent.is_symptom(term)] == symptoms
