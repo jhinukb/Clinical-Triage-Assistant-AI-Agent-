@@ -33,14 +33,17 @@ BASE_URL = get_setting("AI_BASE_URL", "https://api.groq.com/openai/v1")
 MODEL = get_setting("AI_MODEL", "openai/gpt-oss-120b")
 
 # --- Load real symptoms from OpenFDA ---
-@st.cache_data
+@st.cache_data(ttl="1d")
+def fetch_symptoms():
+    url = "https://api.fda.gov/drug/event.json?count=patient.reaction.reactionmeddrapt.exact&limit=50"
+    r = requests.get(url, timeout=5)
+    r.raise_for_status()
+    return [item["term"].title() for item in r.json()["results"] if agent.is_symptom(item["term"])]
+
 def load_symptoms():
     try:
-        url = "https://api.fda.gov/drug/event.json?count=patient.reaction.reactionmeddrapt.exact&limit=50"
-        r = requests.get(url, timeout=5)
-        data = r.json()
-        return [item["term"].title() for item in data["results"] if agent.is_symptom(item["term"])]
-    except:
+        return fetch_symptoms()
+    except Exception:  # errors aren't cached, so the next visit tries again
         return ["Fever", "Cough", "Fatigue", "Chest Pain", "Shortness of Breath", "Headache", "Nausea"]
 
 symptoms_list = load_symptoms()
