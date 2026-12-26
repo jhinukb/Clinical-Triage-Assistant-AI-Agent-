@@ -1,13 +1,18 @@
 import streamlit as st
+import base64
 import json
 import os
 import requests
 import openai
+from pathlib import Path
 
 # --- Page config ---
 st.set_page_config(page_title="Clinical Triage Assistant", page_icon="🏥", layout="centered")
-st.title("Clinical Triage Assistant")
-st.caption("Test AI Agent Application by Jhinuk Barman")
+
+# Title panel. st.html removes inline SVG, so the drawing goes in as an image.
+here = Path(__file__).parent
+clipboard = base64.b64encode((here / "clipboard.svg").read_bytes()).decode()
+st.html((here / "header.html").read_text(encoding="utf-8").replace("CLIPBOARD_IMAGE", clipboard))
 st.caption("🔒 What you enter is sent to an AI model to get an answer. Don't enter real patient details.")
 
 # --- AI model settings ---
