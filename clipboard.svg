@@ -1,0 +1,14 @@
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Clipboard -->
+  <rect x="34" y="34" width="116" height="140" rx="14" fill="#7a1826"/>
+  <rect x="43" y="46" width="98" height="119" rx="6" fill="#fff"/>
+  <rect x="66" y="24" width="52" height="26" rx="9" fill="#dc7580"/>
+  <circle cx="62" cy="82" r="7" fill="#c53948"/>
+  <circle cx="62" cy="108" r="7" fill="#f0b429"/>
+  <circle cx="62" cy="134" r="7" fill="#3c8d70"/>
+  <path d="M80 82h46M80 108h34M80 134h42" stroke="#e9b9bd" stroke-width="7"/>
+  <!-- Stethoscope -->
+  <path d="M118 92v20a21 21 0 0 0 42 0V92M139 133v16a19 19 0 0 0 38 0v-9" stroke="#c53948" stroke-width="7"/>
+  <path d="M114 92h8M156 92h8" stroke="#7a1826" stroke-width="9"/>
+  <circle cx="177" cy="130" r="12" fill="#fff" stroke="#7a1826" stroke-width="7"/>
+</svg>

@@ -6,7 +6,7 @@ A multi-tool AI agent that classifies patient urgency, suggests differential dia
 
 ## 🔴 Live Demo
 
-Moving to Streamlit Community Cloud. The new link will go here.
+👉 **[Try it here](https://clinicaltriageassistant.streamlit.app/)**
 
 ---
 
@@ -14,13 +14,13 @@ Moving to Streamlit Community Cloud. The new link will go here.
 
 Most AI chatbots just answer one question at a time. This is an **AI agent** — it thinks, picks the right tool, runs it, and summarises the result in plain English. All in one click.
 
-The agent has 4 medical tools:
+Describe a problem on the **Ask the Agent** tab and the agent chooses the tools, or open a tool's own tab. It has 4 medical tools:
 
 | Tool | What it does |
 |---|---|
-| 🔍 **Symptom Checker** | Takes symptoms → returns top 3 likely conditions with likelihood and next steps |
+| 🔍 **Symptom Checker** | Takes symptoms → returns top 3 likely conditions with likelihood and next steps, and warns about possible emergencies |
 | 💊 **Drug Interaction Checker** | Flags dangerous medication combinations by severity |
-| 📊 **Vitals Assessor** | Identifies abnormal vitals (BP, HR, SpO2, temp) with severity classification |
+| 📊 **Vitals Assessor** | Identifies abnormal vitals (BP, HR, SpO2, temp) and rates each one with fixed adult ranges |
 | 🚨 **Triage Classifier** | Classifies urgency (immediate / urgent / semi-urgent / non-urgent) and recommends care setting |
 
 ---
@@ -30,14 +30,23 @@ The agent has 4 medical tools:
 ```
 User Input (Streamlit UI)
         ↓
-Router LLM Call — "which tool should I use?"
+Emergency check — fixed rules, no AI
         ↓
-Tool Runs — returns structured JSON analysis
+Router LLM Call — "which tools should I use?"
+        ↓
+Tools Run — return structured JSON analysis
         ↓
 Summariser LLM Call — rewrites in plain English
         ↓
 Result displayed with severity indicators
 ```
+
+### Safety rules that don't depend on the AI
+
+- **Emergency check:** words such as "chest pain" or "can't breathe" show an emergency warning right away, before the AI answers. The list is based on [MedlinePlus](https://medlineplus.gov/ency/article/001927.htm).
+- **Vitals:** ratings use the [NEWS2](https://www.rcp.ac.uk/resources/national-early-warning-score-news-2/) bands, plus the [American Heart Association](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings) categories for high blood pressure. The AI only explains the result. The ranges are for adults who aren't pregnant.
+
+These rules are for demonstration and haven't been clinically validated.
 
 Real symptom data is pulled from the **OpenFDA API** to populate the symptom selector with clinically reported terms.
 
@@ -88,6 +97,8 @@ ollama pull llama3.2:1b
 AI_BASE_URL=http://localhost:11434/v1 AI_MODEL=llama3.2:1b AI_API_KEY=ollama streamlit run app.py
 ```
 
+A question on the Ask the Agent tab uses at least three AI requests, so it uses up a free plan's daily limit faster than a single tool.
+
 ### Settings
 
 Set these as environment variables or Streamlit secrets.
@@ -124,7 +135,11 @@ The container runs its own Llama model, so it needs no API key. The page opens r
 ## 📁 Project structure
 
 ```
-├── app.py                  # Streamlit UI + agent tools
+├── app.py                  # Streamlit UI
+├── agent.py                # Agent: router, tools and fixed safety rules
+├── header.html             # Title panel and styles
+├── clipboard.svg           # Title drawing
+├── tests/                  # Tests for agent.py (run: pip install pytest && python -m pytest)
 ├── AI_Agent_Project.ipynb  # Development notebook with agent walkthrough
 ├── Dockerfile              # Optional Docker config (installs Ollama + Streamlit)
 ├── start.sh                # Startup script (runs Ollama + pulls model + starts app)
